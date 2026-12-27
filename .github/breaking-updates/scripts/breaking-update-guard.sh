@@ -23,7 +23,7 @@ set_output() {
 
 issue_title() {
   local update_id="$1"
-  printf '[%s: %s] 重要兼容性更新需确认 / Important compatibility update confirmation required' \
+  printf '[%s: %s] 重要兼容性更新通知 / Important compatibility update notice' \
     "$ISSUE_TITLE_PREFIX" "$update_id"
 }
 
@@ -90,8 +90,8 @@ render_issue_body() {
   {
     printf '@%s\n\n' "$GITHUB_REPOSITORY_OWNER"
     printf '## 重要更新通知 / Important Update Notice\n\n'
-    printf '您好！感谢您持续使用并维护 CloudFlare-ImgBed。我们检测到上游已准备发布或已经发布一项可能影响现有部署的兼容性变更。为尽可能避免未经确认的配置调整、数据迁移或服务中断，本仓库的定时自动同步已暂时暂停。\n\n'
-    printf 'Hello, and thank you for continuing to use and maintain CloudFlare-ImgBed. We detected an upstream compatibility update that is being prepared or has already been released and may affect existing deployments. To help avoid unconfirmed configuration changes, data migrations, or service interruptions, scheduled synchronization for this repository has been temporarily paused.\n\n'
+    printf '您好！感谢您持续使用并维护 CloudFlare-ImgBed。我们检测到上游已准备发布或已经发布一项可能影响现有部署的兼容性变更。本仓库配置为自动同步，此通知仅供参考；请阅读公告、检查兼容性要求并提前备份重要数据。\n\n'
+    printf 'Hello, and thank you for continuing to use and maintain CloudFlare-ImgBed. We detected an upstream compatibility update that is being prepared or has already been released and may affect existing deployments. Upstream synchronization is configured to run automatically; this notice is informational. Please review the announcement, check compatibility requirements, and back up important data in advance.\n\n'
     printf '### 更新信息 / Update Information\n\n'
     printf -- '- 更新编号 / Update ID: `%s`\n' "$update_id"
     printf -- '- 中文标题：%s\n' "$title_zh"
@@ -118,11 +118,11 @@ render_issue_body() {
     fi
     printf '\n'
     printf '### 后续操作 / Next Steps\n\n'
-    printf '建议您先阅读公告、检查兼容性要求并备份重要数据。准备完成后，请打开下方 Actions 页面，点击 **Run workflow**，勾选确认选项后手动执行同步：\n\n'
-    printf 'Please review the announcement, verify the compatibility requirements, and back up important data first. When ready, open the Actions page below, select **Run workflow**, confirm the acknowledgement option, and start the synchronization manually:\n\n'
+    printf '无需手动确认；上游更新将由定时工作流自动同步。您可以在下方 Actions 页面查看同步状态：\n\n'
+    printf 'No manual confirmation is required; upstream updates are synchronized automatically by the scheduled workflow. You can check the synchronization status on the Actions page below:\n\n'
     printf '%s\n\n' "$actions_url"
-    printf '> 在您明确确认前，定时任务不会应用此项更新。手动关闭本 Issue 不会被视为确认；若更新仍未应用，通知可能会再次打开。\n\n'
-    printf '> The scheduled workflow will not apply this update until you explicitly confirm it. Closing this issue manually is not considered confirmation; the notice may be reopened while the update remains unapplied.\n\n'
+    printf '> 此通知会在更新成功同步后自动关闭；如果更新尚未应用，后续工作流运行时通知可能会重新打开。\n\n'
+    printf '> This notice closes automatically after the update is synchronized successfully. If the update has not yet been applied, the notice may reopen on a later workflow run.\n\n'
     printf '感谢您的理解与配合。\n\nThank you for your understanding and cooperation.\n\n'
     printf '<!-- cloudflare-imgbed-breaking-update:%s -->\n' "$update_id"
   } > "$body_file"
@@ -155,7 +155,7 @@ create_or_update_notice() {
     fi
 
     if [[ "$issue_state" == "CLOSED" ]]; then
-      reopen_message=$'检测到该兼容性更新尚未应用，因此本通知已自动重新打开。完成准备后，请通过 Actions 工作流明确确认并执行同步。\n\nThis compatibility update has not yet been applied, so the notice has been reopened automatically. When ready, please explicitly confirm and run the synchronization from the Actions workflow.'
+      reopen_message=$'检测到该兼容性更新尚未应用，因此本通知已自动重新打开。无需手动确认；该更新会在后续上游同步中自动应用。\n\nThis compatibility update has not yet been applied, so the notice has been reopened automatically. No manual confirmation is required; the update will be applied automatically during a later upstream sync.'
       gh issue reopen "$issue_number" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || true
       gh issue comment "$issue_number" \
         --repo "$GITHUB_REPOSITORY" \
@@ -262,7 +262,7 @@ check_updates() {
     blocked=true
 
     if [[ "$allow_breaking_update" == "true" ]]; then
-      append_summary "### ✅ 已确认兼容性更新 / Compatibility update confirmed"
+      append_summary "### ✅ 自动应用兼容性更新 / Compatibility update will be applied automatically"
     else
       append_summary "### ⏸️ 自动同步已暂停 / Automatic synchronization paused"
     fi
@@ -284,7 +284,7 @@ check_updates() {
 
   if [[ "$blocked" == "true" && "$allow_breaking_update" == "true" ]]; then
     append_summary ""
-    append_summary "已收到手动确认，本次运行将继续同步并在成功后关闭通知。 / Manual confirmation received; synchronization will continue and the notice will be closed after a successful run."
+    append_summary "本仓库已配置为自动同步，本次运行将继续同步并在成功后关闭通知。 / Automatic synchronization is enabled for this repository; synchronization will continue and the notice will close after a successful run."
   fi
 
   set_output blocked false
